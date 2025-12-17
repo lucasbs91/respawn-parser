@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Parser de Respawns</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+    body {
+        font-family: Arial, Helvetica, sans-serif;
+        background: #f2f4f7;
+        margin: 0;
+        padding: 15px;
+    }
+
+    h2 {
+        margin-top: 0;
+    }
+
+    textarea {
+        width: 100%;
+        min-height: 160px;
+        padding: 10px;
+        font-size: 14px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        resize: vertical;
+        box-sizing: border-box;
+    }
+
+    button {
+        margin-top: 8px;
+        padding: 10px 16px;
+        font-size: 15px;
+        border: none;
+        border-radius: 4px;
+        background: #2c3e50;
+        color: #fff;
+        cursor: pointer;
+    }
+
+    button:hover {
+        background: #1f2f3d;
+    }
+
+    .search-box {
+        margin: 12px 0;
+    }
+
+    .search-box input {
+        width: 100%;
+        padding: 10px;
+        font-size: 15px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        background: #fff;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+
+    thead {
+        background: #2c3e50;
+        color: #fff;
+    }
+
+    th, td {
+        padding: 8px 10px;
+        border: 1px solid #ddd;
+        font-size: 14px;
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    td:nth-child(3),
+    td:nth-child(4) {
+        text-align: left;
+        white-space: normal;
+    }
+
+    tbody tr:nth-child(even) {
+        background: #f8f8f8;
+    }
+
+    tbody tr:hover {
+        background: #eaf2ff;
+    }
+
+    /* RESPONSIVO */
+    @media (max-width: 768px) {
+        th:nth-child(2),
+        td:nth-child(2) {
+            display: none;
+        }
+    }
+</style>
+</head>
+<body>
+
+<h2>Parser de Tabela de Respawns</h2>
+
+<p>Cole abaixo a tabela no formato <code>[table][tr][td]</code>:</p>
+
+<textarea id="inputTable" placeholder="Cole aqui a tabela do fórum..."></textarea>
+
+<br>
+<button id="generateButton">Gerar Tabela</button>
+
+<div class="search-box" style="display:none" id="searchBox">
+    <input type="text" id="searchInput" placeholder="Buscar por nome ou ID...">
+</div>
+
+<div id="resultado"></div>
+
+<script>
+/* ==================================================
+   MAPA COMPLETO DE RESPAWNS
+   ================================================== */
+const respawnMap = {
+"1":"Boosted Creature","1a":"Outer Crypt","1b":"Unhallowed Crypt","1c":"Inner Crypt",
+"2":"Cobra Bastion","3":"Cobra Underground","4":"Otherworld (GT Ank)",
+"5":"Oskayaat Undercity (After Tp) -2","6":"Oskayaat Undercity (Weretiger) -1",
+"7":"Murky Caverns (Werecrocodile)","8":"Nightmare Isles","9":"Mother of Scarab Lair",
+"11":"Demona Warlocks","12":"Forest Furies Camp","13":"Library Biting Books",
+"14":"Energy Library","15":"Fire Library","16":"Ice Library","17":"Ice Library (Alternative)",
+"18":"Crystal Enigma","19":"Ingol Surface","20":"Ingol -1","21":"Ingol -2",
+"22":"Ingol -3","23":"Monster Graveyard - East","24":"Monster Graveyard - West",
+"25":"Sparkling Pools (East)","26":"Sparkling Pools (West)","27":"Ingol -4",
+"28":"Apocalypse (Jugger Seal)","28a":"Apocalypse (Jugger Seal) After TP",
+"29":"Bazir (Phantasm)","30":"Ferumbras Castle","31":"Ferumbras Entrance",
+"32":"Hell Hub (Ferumbras Entrance -1)","33":"Dragon Lair","34":"Gloom Pillars",
+"35":"Grim Reaper Halls","36":"Putrefactory","37":"Deep Desert (Skeleton Elite)",
+"38":"Werelion Sanctum -2 West","39":"Werelion Sanctum -1",
+"40":"Werehyaena Lairs South","41":"Werehyaena Lairs North",
+"43":"Necromancer (Drefia)","44":"Burster Spectre Tomb",
+"45":"Elder Wyrms","46":"Lions Rock","47":"Darklight Core","48":"Jaded Roots",
+"49":"Ashfalor (Undead Seal)","49a":"Ashfalor (Undead Seal) After TP",
+"50":"Verminor (Plague Seal)","50a":"Verminor (Plague Seal -1)",
+"51":"Pumin -1 e -2","51a":"Pumin -3","52":"Infernatil (Fire Seal)",
+"52a":"Infernatil (Fire Seal) +1","53":"Tafariel (Dt Seal)",
+"54":"Tafariel (Dt Seal -1)","69":"The Blood Halls (Dts)",
+"85":"Falcon Head (Oberon Area)","117":"Goanna West-South (Southern Steppe)",
+"129":"Ruins of Nuur (Girtablilu)","133":"Warzone 2",
+"166":"Iksupan Undercity (Atab Area)","168":"Asura Mirror",
+"169a":"Asura Vaults (True Asura -2)","186":"Netherworld (Flimsy)",
+"188":"Guzzlemaw Valley (West)","211":"Brain Grounds -1 e -2",
+"223":"Rotten Wasteland (South)"
+};
+
+/* ==================================================
+   FUNÇÃO DE PARSE
+   ================================================== */
+function parseForumTable(raw) {
+    raw = raw.replace(/\[\/?table\]/g,"")
+             .replace(/\[\/?tr\]/g,"\n")
+             .replace(/\[td\]|\[\/td\]|\[th\]|\[\/th\]/g,"|");
+
+    const rows = raw.split("\n")
+        .map(r => r.split("|").map(c => c.trim()).filter(Boolean))
+        .filter(r => r.length >= 5);
+
+    let html = `
+    <table id="respawnTable">
+      <thead>
+        <tr>
+          <th>T.R</th>
+          <th>ID</th>
+          <th>Respawn</th>
+          <th>Ocupado por</th>
+          <th>Next</th>
+        </tr>
+      </thead>
+      <tbody>
+    `;
+
+    rows.slice(1).forEach(r => {
+        const id = r[1];
+        const nome = respawnMap[id] || r[2];
+        html += `
+          <tr>
+            <td>${r[0]}</td>
+            <td>${id}</td>
+            <td>${nome} (${id})</td>
+            <td>${r[3]}</td>
+            <td>${r[4]}</td>
+          </tr>`;
+    });
+
+    html += "</tbody></table>";
+    return html;
+}
+
+/* ==================================================
+   PROCESSAR INPUT
+   ================================================== */
+function processar() {
+    console.log('processando tabela')
+    const texto = document.getElementById("inputTable").value.trim();
+    if (!texto) return;
+
+    document.getElementById("resultado").innerHTML = parseForumTable(texto);
+    document.getElementById("searchBox").style.display = "block";
+
+    document.getElementById("searchInput").addEventListener("keyup", function () {
+        const filtro = this.value.toLowerCase();
+        document.querySelectorAll("#respawnTable tbody tr").forEach(tr => {
+            tr.style.display = tr.innerText.toLowerCase().includes(filtro) ? "" : "none";
+        });
+    });
+}
+
+/* ==================================================
+   ADICIONANDO O EVENTO AO BOTÃO
+   ================================================== */
+document.getElementById("generateButton").addEventListener("click", processar);
+</script>
+
+</body>
+</html>
